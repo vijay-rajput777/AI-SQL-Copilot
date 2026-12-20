@@ -36,3 +36,11 @@ def test_health_never_exposes_secrets(client: TestClient) -> None:
     text = _client_with(client, lambda _e: True).get("/api/v1/health").text
     assert "postgresql" not in text
     assert "password" not in text.lower()
+
+
+def test_settings_never_returns_keys(client: TestClient) -> None:
+    resp = client.get("/api/v1/settings")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert {p["name"] for p in body["providers"]} == {"openai", "gemini"}
+    assert "key" not in resp.text.lower().replace("keys", "")
