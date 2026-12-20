@@ -2,11 +2,12 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Play, Sparkles } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge, Card, ErrorBox, PageHeader } from "@/components/layout/ui";
 import { ResultTabs } from "@/components/workspace/result-tabs";
 import { SqlEditor } from "@/components/workspace/sql-editor";
 import { api } from "@/lib/api/client";
+import { takeForWorkspace } from "@/lib/handoff";
 import type { GenerateResponse } from "@/lib/api/types";
 
 const EXAMPLES = [
@@ -20,19 +21,35 @@ export default function WorkspacePage() {
   const [sql, setSql] = useState("SELECT * FROM customers LIMIT 10");
   const [meta, setMeta] = useState<GenerateResponse | null>(null);
   const [provider, setProvider] = useState("");
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [savedName, setSavedName] = useState<string | null>(null);
+
+  // SQL opened from the History page.
+  useEffect(() => {
+    const h = takeForWorkspace();
+    if (h) {
+      setSql(h.sql);
+      if (h.question) setQuestion(h.question);
+    }
+  }, []);
 
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings });
 
   const generate = useMutation({
-    mutationFn: () => api.generate(question, provider || undefined),
+    mutationFn: () => api.generate(question, provider || undefined, conversationId),
     onSuccess: (r) => {
       setSql(r.sql);
       setMeta(r);
+      if (r.conversation_id) setConversationId(r.conversation_id);
       validate.mutate(r.sql);
     },
   });
   const validate = useMutation({ mutationFn: (s: string) => api.validate(s) });
-  const execute = useMutation({ mutationFn: (s: string) => api.execute(s) });
+  const execute = useMutation({ mutationFn: (s: string) => api.execute(s, conversationId) });
+  const save = useMutation({
+    mutationFn: (name: string) => api.saveQuery({ name, question: question || null, sql }),
+    onSuccess: () => setSavedName(null),
+  });
 
   // The editor's Ctrl+Enter shortcut is registered once, so read the latest SQL via a ref.
   const sqlRef = useRef(sql);
@@ -66,6 +83,9 @@ export default function WorkspacePage() {
               <option key={p.name} value={p.name} disabled={!p.configured}>{p.name}</option>
             ))}
           </select>
+          {conversationId && (
+            <button type="button" onClick={() => { setConversationId(null); setMeta(null); }} className="rounded-md border border-border px-3 text-sm hover:bg-muted">New conversation</button>
+          )}
           <button
             type="button"
             onClick={() => generate.mutate()}
@@ -86,9 +106,10 @@ export default function WorkspacePage() {
 
       <Card>
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-medium">SQL</h2>
+          <h2 className="text-sm font-medium">SQL{conversationId && <span className="ml-2 font-normal text-muted-foreground">· follow-ups use earlier questions as context</span>}</h2>
           <div className="flex items-center gap-2">
             {validate.data && <Badge tone={validate.data.valid ? "ok" : "bad"}>{validate.data.valid ? "valid" : "invalid"}</Badge>}
+            <button type="button" onClick={() => setSavedName(question.slice(0, 60) || "Untitled query")} className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted">Save query</button>
             <button type="button" onClick={() => validate.mutate(sql)} className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted">Validate</button>
             <button
               type="button"
@@ -101,6 +122,15 @@ export default function WorkspacePage() {
             </button>
           </div>
         </div>
+        {savedName !== null && (
+          <form className="mb-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (savedName.trim()) save.mutate(savedName.trim()); }}>
+            <input aria-label="Saved query name" autoFocus value={savedName} onChange={(e) => setSavedName(e.target.value)} className="min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm" />
+            <button type="submit" disabled={save.isPending} className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground">Save</button>
+            <button type="button" onClick={() => setSavedName(null)} className="rounded-md border border-border px-3 py-1.5 text-sm">Cancel</button>
+          </form>
+        )}
+        {save.isSuccess && savedName === null && <p role="status" className="mb-2 text-xs text-success">Saved. Find it under History → Saved queries.</p>}
+        <ErrorBox error={save.error} />
         <SqlEditor value={sql} onChange={(v) => { setSql(v); }} onRun={run} />
         {validate.data && !validate.data.valid && (
           <ul role="alert" className="mt-2 list-disc pl-5 text-sm text-danger">

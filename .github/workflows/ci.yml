@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-superuser
+          APP_DB_PASSWORD: ci-app
+          READONLY_DB_PASSWORD: ci-readonly
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 20
+    env:
+      DEMO_DATABASE_URL: postgresql+psycopg://copilot_readonly:ci-readonly@localhost:5433/demo
+      APP_DATABASE_URL: postgresql+psycopg://copilot_app:ci-app@localhost:5433/copilot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy app
+      # Unit tests first: they need no database.
+      - run: pytest tests/unit -q
+      - name: Seed the demo database
+        working-directory: .
+        run: |
+          # The service container cannot mount init scripts, so run the same script by hand.
+          sudo apt-get install -y -qq postgresql-client
+          sed 's#/docker-entrypoint-sql#database/sql#g' database/init/00_init.sh > /tmp/init.sh
+          bash /tmp/init.sh
+        env:
+          PGHOST: localhost
+          PGPORT: "5433"
+          PGPASSWORD: ci-superuser
+          POSTGRES_USER: postgres
+          APP_DB_PASSWORD: ci-app
+          READONLY_DB_PASSWORD: ci-readonly
+      - run: alembic upgrade head
+      - run: pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build ./backend
+      - run: docker build ./frontend

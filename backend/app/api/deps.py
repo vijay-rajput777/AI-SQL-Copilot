@@ -5,11 +5,13 @@ from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy import Engine
+from sqlalchemy.orm import Session
 
 from app.ai.base import LlmProvider
 from app.ai.registry import build_provider
 from app.core.config import Settings, get_settings
 from app.db.engines import get_app_engine, get_readonly_engine, ping
+from app.services.history_service import HistoryService
 from app.services.query_executor import QueryExecutor
 from app.services.schema_service import SchemaService
 from app.services.sql_validator import SqlValidator
@@ -60,3 +62,16 @@ def get_query_executor(engine: ReadonlyEngineDep, settings: SettingsDep) -> Quer
 
 
 QueryExecutorDep = Annotated[QueryExecutor, Depends(get_query_executor)]
+
+
+_history_service: HistoryService | None = None
+
+
+def get_history_service(engine: AppEngineDep) -> HistoryService:
+    global _history_service
+    if _history_service is None:
+        _history_service = HistoryService(lambda: Session(engine, expire_on_commit=False))
+    return _history_service
+
+
+HistoryDep = Annotated[HistoryService, Depends(get_history_service)]

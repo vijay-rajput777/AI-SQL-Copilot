@@ -8,6 +8,12 @@ import type {
   TableSummary,
   Validation,
   ApiErrorBody,
+  ConversationDetail,
+  ConversationSummary,
+  Page,
+  QueryRun,
+  SavedQuery,
+  Stats,
 } from "./types";
 
 // Public, non-secret base URL of the backend. Secrets never go through the frontend.
@@ -43,6 +49,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(err.code, err.message, err.details, res.status);
   }
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
@@ -68,8 +75,28 @@ export const api = {
   table: (name: string) => request<TableDetail>(`/schema/tables/${encodeURIComponent(name)}`),
   sample: (name: string, limit = 20) =>
     request<SampleResult>(`/schema/tables/${encodeURIComponent(name)}/sample?limit=${limit}`),
-  generate: (question: string, provider?: string) =>
-    post<GenerateResponse>("/queries/generate", { question, provider: provider || null }),
+  generate: (question: string, provider?: string, conversationId?: string | null) =>
+    post<GenerateResponse>("/queries/generate", {
+      question,
+      provider: provider || null,
+      conversation_id: conversationId ?? null,
+    }),
   validate: (sql: string) => post<Validation>("/queries/validate", { sql }),
-  execute: (sql: string) => post<ExecuteResponse>("/queries/execute", { sql }),
+  execute: (sql: string, conversationId?: string | null) =>
+    post<ExecuteResponse>("/queries/execute", { sql, conversation_id: conversationId ?? null }),
+  stats: () => request<Stats>("/stats"),
+  conversations: (page = 0) => request<Page<ConversationSummary>>(`/conversations?page=${page}`),
+  conversation: (id: string) => request<ConversationDetail>(`/conversations/${id}`),
+  deleteConversation: (id: string) => request<void>(`/conversations/${id}`, { method: "DELETE" }),
+  history: (params: { status?: string; q?: string; page?: number }) => {
+    const qs = new URLSearchParams();
+    if (params.status) qs.set("status", params.status);
+    if (params.q) qs.set("q", params.q);
+    qs.set("page", String(params.page ?? 0));
+    return request<Page<QueryRun>>(`/history?${qs}`);
+  },
+  savedQueries: () => request<SavedQuery[]>("/saved-queries"),
+  saveQuery: (body: { name: string; question?: string | null; sql: string }) =>
+    post<SavedQuery>("/saved-queries", body),
+  deleteSaved: (id: string) => request<void>(`/saved-queries/${id}`, { method: "DELETE" }),
 };

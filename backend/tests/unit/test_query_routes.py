@@ -97,7 +97,7 @@ def _ask(client: TestClient, reply: str) -> dict[str, object]:
 
 def test_ask_ok(client: TestClient, executor: StubExecutor) -> None:
     body = _ask(client, _reply("SELECT count(*) FROM orders"))
-    assert body["status"] == "ok" and body["run_id"] == "run-1"
+    assert body["status"] == "ok" and body["run_id"] != "run-1"  # persisted run id
     assert executor.calls == ["SELECT COUNT(*) FROM orders LIMIT 50"]
 
 

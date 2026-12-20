@@ -55,6 +55,8 @@ class GenerateResponse(LlmSqlOutput):
     provider: str
     model: str
     llm_latency_ms: int
+    conversation_id: str | None = None
+    message_id: str | None = None
 
 
 class ValidationResult(BaseModel):
@@ -107,3 +109,86 @@ class AskResponse(GenerateResponse):
     result: QueryResult | None = None
     chart: ChartSpec | None = None
     error: dict[str, object] | None = None
+
+
+# ---- conversations, history, saved queries, stats ----------------------------------------
+
+
+class MessageOut(BaseModel):
+    id: str
+    role: str
+    content: str
+    sql: str | None
+    explanation: str | None
+    created_at: str
+
+
+class ConversationSummary(BaseModel):
+    id: str
+    title: str
+    created_at: str
+    updated_at: str
+    message_count: int
+
+
+class ConversationDetail(BaseModel):
+    id: str
+    title: str
+    created_at: str
+    updated_at: str
+    messages: list[MessageOut]
+
+
+class Page[T](BaseModel):
+    items: list[T]
+    total: int
+    page: int
+    page_size: int
+
+
+class QueryRunOut(BaseModel):
+    id: str
+    conversation_id: str | None
+    question: str | None
+    sql: str
+    provider: str | None
+    model: str | None
+    status: str
+    error_code: str | None
+    error_message: str | None
+    row_count: int | None
+    duration_ms: int | None
+    llm_latency_ms: int | None
+    created_at: str
+
+
+class SavedQueryIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    question: str | None = Field(default=None, max_length=2000)
+    sql: str = Field(min_length=1, max_length=20_000)
+    chart_spec: dict[str, object] | None = None
+
+
+class SavedQueryPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class SavedQueryOut(SavedQueryIn):
+    id: str
+    created_at: str
+
+
+class ProviderStat(BaseModel):
+    provider: str
+    runs: int
+
+
+class Stats(BaseModel):
+    total_runs: int
+    success_runs: int
+    success_rate: float
+    avg_duration_ms: float | None
+    avg_llm_latency_ms: float | None
+    conversations: int
+    saved_queries: int
+    by_provider: list[ProviderStat]

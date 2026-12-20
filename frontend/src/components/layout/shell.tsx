@@ -1,6 +1,6 @@
 "use client";
 
-import { Database, LayoutDashboard, Moon, Settings, Sparkles, Sun } from "lucide-react";
+import { Database, History, LayoutDashboard, Moon, Settings, Sparkles, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -10,6 +10,7 @@ const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/workspace", label: "Workspace", icon: Sparkles },
   { href: "/explorer", label: "Explorer", icon: Database },
+  { href: "/history", label: "History", icon: History },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

@@ -6,6 +6,7 @@ from app.models.schemas import GenerateResponse
 from app.prompts.builder import (
     build_retry_prompt,
     build_system_prompt,
+    build_user_prompt,
     parse_llm_output,
 )
 from app.services.schema_service import SchemaService
@@ -18,9 +19,10 @@ def generate_sql(
     schema: SchemaService,
     provider: LlmProvider,
     max_rows: int,
+    history: list[tuple[str, str]] | None = None,
 ) -> GenerateResponse:
     system = build_system_prompt(question, schema.all_details(), max_rows)
-    user = f"Question: {question}"
+    user = build_user_prompt(question, history)
     started = time.perf_counter()
     last_error: LlmOutputInvalidError | None = None
     for _ in range(MAX_ATTEMPTS):
