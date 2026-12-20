@@ -44,3 +44,20 @@ def test_settings_never_returns_keys(client: TestClient) -> None:
     body = resp.json()
     assert {p["name"] for p in body["providers"]} == {"openai", "gemini"}
     assert "key" not in resp.text.lower().replace("keys", "")
+
+
+def test_empty_api_key_is_not_configured(client: TestClient) -> None:
+    from pydantic import SecretStr
+
+    from app.core.config import Settings, get_settings
+
+    s = Settings(
+        demo_database_url=SecretStr("postgresql+psycopg://u:p@h/d"),
+        app_database_url=SecretStr("postgresql+psycopg://u:p@h/d"),
+        openai_api_key=SecretStr(""),
+    )
+    client.app.dependency_overrides[get_settings] = lambda: s  # type: ignore[attr-defined]
+    providers = {
+        p["name"]: p["configured"] for p in client.get("/api/v1/settings").json()["providers"]
+    }
+    assert providers == {"openai": False, "gemini": False}

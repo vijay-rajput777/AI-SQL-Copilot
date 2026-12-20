@@ -1,7 +1,13 @@
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 
 from app.api.deps import SettingsDep
+
+
+def _has_key(key: SecretStr | None) -> bool:
+    # Compose passes unset keys as empty strings, which must not count as configured.
+    return key is not None and bool(key.get_secret_value())
+
 
 router = APIRouter(tags=["settings"])
 
@@ -28,12 +34,12 @@ def get_app_settings(settings: SettingsDep) -> SettingsResponse:
             ProviderInfo(
                 name="openai",
                 model=settings.openai_model,
-                configured=settings.openai_api_key is not None,
+                configured=_has_key(settings.openai_api_key),
             ),
             ProviderInfo(
                 name="gemini",
                 model=settings.gemini_model,
-                configured=settings.gemini_api_key is not None,
+                configured=_has_key(settings.gemini_api_key),
             ),
         ],
         max_rows=settings.max_result_rows,
