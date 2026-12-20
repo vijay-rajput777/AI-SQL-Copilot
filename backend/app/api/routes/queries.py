@@ -17,6 +17,7 @@ from app.models.schemas import (
     ValidateRequest,
     ValidationResult,
 )
+from app.services.chart_recommender import recommend_chart
 from app.services.sql_generation import generate_sql
 
 router = APIRouter(prefix="/queries", tags=["queries"])
@@ -47,7 +48,9 @@ def execute(
     if not check.valid or check.normalized_sql is None:
         raise SqlValidationError("SQL failed validation", {"errors": check.errors})
     run_id, result = executor.execute(check.normalized_sql)
-    return ExecuteResponse(run_id=run_id, sql=check.normalized_sql, result=result)
+    return ExecuteResponse(
+        run_id=run_id, sql=check.normalized_sql, result=result, chart=recommend_chart(result)
+    )
 
 
 @router.post("/ask", response_model=AskResponse)
@@ -75,4 +78,11 @@ def ask(
             validation=check,
             error={"code": exc.code, "message": exc.message, "details": exc.details},
         )
-    return AskResponse(**base, status="ok", validation=check, run_id=run_id, result=result)
+    return AskResponse(
+        **base,
+        status="ok",
+        validation=check,
+        run_id=run_id,
+        result=result,
+        chart=recommend_chart(result),
+    )

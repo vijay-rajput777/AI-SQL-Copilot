@@ -63,6 +63,7 @@ def test_execute_runs_normalized_sql(client: TestClient, executor: StubExecutor)
     assert resp.status_code == 200
     assert executor.calls == ["SELECT * FROM orders LIMIT 50"]
     assert resp.json()["result"]["rows"] == [[1]]
+    assert resp.json()["chart"] is None  # single number: nothing to plot
 
 
 def test_execute_revalidates(client: TestClient, executor: StubExecutor) -> None:

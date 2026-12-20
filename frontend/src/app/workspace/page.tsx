@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Play, Sparkles } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge, Card, ErrorBox, PageHeader } from "@/components/layout/ui";
-import { ResultsTable } from "@/components/workspace/results-table";
+import { ResultTabs } from "@/components/workspace/result-tabs";
 import { SqlEditor } from "@/components/workspace/sql-editor";
 import { api } from "@/lib/api/client";
 import type { GenerateResponse } from "@/lib/api/types";
@@ -107,28 +107,20 @@ export default function WorkspacePage() {
             {validate.data.errors.map((e) => <li key={e}>{e}</li>)}
           </ul>
         )}
-        {meta && (
-          <div className="mt-3 space-y-1 text-sm text-muted-foreground">
-            <p>{meta.explanation}</p>
-            {meta.assumptions.length > 0 && <p>Assumptions: {meta.assumptions.join("; ")}</p>}
-            <p>{meta.provider} · {meta.model} · {meta.llm_latency_ms} ms · confidence {Math.round(meta.confidence * 100)}%</p>
-          </div>
-        )}
       </Card>
 
       <Card>
-        <h2 className="mb-2 text-sm font-medium">Results</h2>
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-sm font-medium">Output</h2>
+          {result && (
+            <p className="text-xs text-muted-foreground">
+              {result.row_count} row{result.row_count === 1 ? "" : "s"}{result.truncated && " (truncated)"} · query {result.duration_ms} ms
+            </p>
+          )}
+        </div>
         <ErrorBox error={execute.error} />
         {execute.isPending && <p role="status" className="text-sm text-muted-foreground">Running query…</p>}
-        {result && (
-          <>
-            <p className="mb-2 text-xs text-muted-foreground">
-              {result.row_count} row{result.row_count === 1 ? "" : "s"}{result.truncated && " (truncated)"} · {result.duration_ms} ms
-            </p>
-            <ResultsTable columns={result.columns} rows={result.rows} />
-          </>
-        )}
-        {!result && !execute.isPending && !execute.error && <p className="text-sm text-muted-foreground">Run a query to see results.</p>}
+        <ResultTabs result={result} chart={execute.data?.chart ?? null} meta={meta} sql={sql} />
       </Card>
     </div>
   );

@@ -86,10 +86,18 @@ class QueryResult(BaseModel):
     duration_ms: int
 
 
+class ChartSpec(BaseModel):
+    type: str  # bar | line | pie | scatter
+    x: str
+    y: list[str]
+    reason: str
+
+
 class ExecuteResponse(BaseModel):
     run_id: str
     sql: str
     result: QueryResult
+    chart: ChartSpec | None = None
 
 
 class AskResponse(GenerateResponse):
@@ -97,4 +105,5 @@ class AskResponse(GenerateResponse):
     validation: ValidationResult
     run_id: str | None = None
     result: QueryResult | None = None
+    chart: ChartSpec | None = None
     error: dict[str, object] | None = None

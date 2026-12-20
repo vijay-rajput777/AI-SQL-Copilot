@@ -32,6 +32,12 @@ export type QueryResult = {
   truncated: boolean;
   duration_ms: number;
 };
+export type ChartSpec = {
+  type: "bar" | "line" | "pie" | "scatter";
+  x: string;
+  y: string[];
+  reason: string;
+};
 export type GenerateResponse = {
   sql: string;
   explanation: string;
@@ -42,7 +48,12 @@ export type GenerateResponse = {
   model: string;
   llm_latency_ms: number;
 };
-export type ExecuteResponse = { run_id: string; sql: string; result: QueryResult };
+export type ExecuteResponse = {
+  run_id: string;
+  sql: string;
+  result: QueryResult;
+  chart: ChartSpec | null;
+};
 
 export type Health = {
   status: "ok" | "degraded";
