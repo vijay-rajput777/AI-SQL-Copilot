@@ -30,6 +30,31 @@ class DatabaseUnavailableError(AppError):
     status_code = 503
 
 
+class LlmOutputInvalidError(AppError):
+    code = "LLM_OUTPUT_INVALID"
+    status_code = 502
+
+
+class LlmProviderError(AppError):
+    code = "LLM_PROVIDER_ERROR"
+    status_code = 502
+
+
+class SqlValidationError(AppError):
+    code = "SQL_INVALID"
+    status_code = 400
+
+
+class QueryTimeoutError(AppError):
+    code = "QUERY_TIMEOUT"
+    status_code = 408
+
+
+class QueryExecutionError(AppError):
+    code = "QUERY_FAILED"
+    status_code = 400
+
+
 def _envelope(code: str, message: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
     return {"error": {"code": code, "message": message, "details": details or {}}}
 
