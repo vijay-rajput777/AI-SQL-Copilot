@@ -2,6 +2,16 @@
 
 Ask questions about a PostgreSQL database in plain English. The app generates SQL with an LLM, validates it, runs it safely as read-only, and shows the results as a table and a chart.
 
+## Screenshots
+
+![Workspace with SQL editor and revenue chart](docs/screenshots/workspace.png)
+
+| Dashboard | Schema explorer | Settings |
+|---|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Schema explorer](docs/screenshots/explorer.png) | ![Settings](docs/screenshots/settings.png) |
+
+The workspace shot shows hand-written SQL; no AI key was configured when it was captured.
+
 ## How it works
 
 ```mermaid
@@ -25,6 +35,7 @@ Generating and running are separate steps, so you can review and edit the SQL fi
 - Schema explorer with columns, foreign keys and sample rows
 - History of runs (searchable, filterable), saved queries, conversations, usage stats
 - OpenAI and Gemini providers, plus a fake provider for tests
+- Settings for provider, model, max rows, timeout and theme, saved in the browser; the server's limits are the ceiling
 
 ## Quick start (Docker)
 

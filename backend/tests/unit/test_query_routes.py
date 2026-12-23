@@ -17,7 +17,9 @@ class StubExecutor:
         self.error = error
         self.calls: list[str] = []
 
-    def execute(self, sql: str) -> tuple[str, QueryResult]:
+    def execute(
+        self, sql: str, timeout_ms: int | None = None, max_rows: int | None = None
+    ) -> tuple[str, QueryResult]:
         self.calls.append(sql)
         if self.error:
             raise self.error
@@ -64,6 +66,19 @@ def test_execute_runs_normalized_sql(client: TestClient, executor: StubExecutor)
     assert executor.calls == ["SELECT * FROM orders LIMIT 50"]
     assert resp.json()["result"]["rows"] == [[1]]
     assert resp.json()["chart"] is None  # single number: nothing to plot
+
+
+@pytest.mark.parametrize(("asked", "applied"), [(5, 5), (500, 50)])
+def test_requested_max_rows_only_lowers_the_limit(
+    client: TestClient, executor: StubExecutor, asked: int, applied: int
+) -> None:
+    client.post("/api/v1/queries/execute", json={"sql": "SELECT * FROM orders", "max_rows": asked})
+    assert executor.calls == [f"SELECT * FROM orders LIMIT {applied}"]
+
+
+def test_model_name_cannot_alter_provider_url(client: TestClient, executor: StubExecutor) -> None:
+    body = {"question": "how many orders?", "model": "../x?key=1"}
+    assert client.post("/api/v1/queries/generate", json=body).status_code == 422
 
 
 def test_execute_revalidates(client: TestClient, executor: StubExecutor) -> None:

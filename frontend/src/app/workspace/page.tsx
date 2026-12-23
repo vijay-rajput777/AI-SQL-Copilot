@@ -8,6 +8,7 @@ import { ResultTabs } from "@/components/workspace/result-tabs";
 import { SqlEditor } from "@/components/workspace/sql-editor";
 import { api } from "@/lib/api/client";
 import { takeForWorkspace } from "@/lib/handoff";
+import { loadPreferences } from "@/lib/preferences";
 import type { GenerateResponse } from "@/lib/api/types";
 
 const EXAMPLES = [
@@ -35,8 +36,17 @@ export default function WorkspacePage() {
 
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings });
 
+  // Preferences are read at call time, so changes made on the Settings page apply at once.
   const generate = useMutation({
-    mutationFn: () => api.generate(question, provider || undefined, conversationId),
+    mutationFn: () => {
+      const prefs = loadPreferences();
+      const name = provider || prefs.provider || settings.data?.default_provider;
+      return api.generate(question, conversationId, {
+        provider: name,
+        model: name === "openai" || name === "gemini" ? prefs.models[name] : undefined,
+        maxRows: prefs.maxRows,
+      });
+    },
     onSuccess: (r) => {
       setSql(r.sql);
       setMeta(r);
@@ -44,8 +54,10 @@ export default function WorkspacePage() {
       validate.mutate(r.sql);
     },
   });
-  const validate = useMutation({ mutationFn: (s: string) => api.validate(s) });
-  const execute = useMutation({ mutationFn: (s: string) => api.execute(s, conversationId) });
+  const validate = useMutation({ mutationFn: (s: string) => api.validate(s, loadPreferences().maxRows) });
+  const execute = useMutation({
+    mutationFn: (s: string) => api.execute(s, conversationId, loadPreferences()),
+  });
   const save = useMutation({
     mutationFn: (name: string) => api.saveQuery({ name, question: question || null, sql }),
     onSuccess: () => setSavedName(null),

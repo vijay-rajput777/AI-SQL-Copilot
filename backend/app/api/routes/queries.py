@@ -46,7 +46,8 @@ def _generate(
     except SQLAlchemyError:
         # History is optional: with the app database down, generation still works.
         logger.exception("Conversation store unavailable")
-    out = generate_sql(body.question, schema, provider, settings.max_result_rows, turns)
+    max_rows = min(body.max_rows or settings.max_result_rows, settings.max_result_rows)
+    out = generate_sql(body.question, schema, provider, max_rows, turns)
     if conversation_id:
         out.conversation_id = conversation_id
         try:
@@ -71,7 +72,7 @@ def generate(
 
 @router.post("/validate", response_model=ValidationResult)
 def validate(body: ValidateRequest, validator: SqlValidatorDep) -> ValidationResult:
-    return validator.validate(body.sql)
+    return validator.validate(body.sql, body.max_rows)
 
 
 @router.post("/execute", response_model=ExecuteResponse)
@@ -82,7 +83,7 @@ def execute(
     history: HistoryDep,
 ) -> ExecuteResponse:
     # Always re-validate: the SQL may have been edited by the user since generation.
-    check = validator.validate(body.sql)
+    check = validator.validate(body.sql, body.max_rows)
     if not check.valid or check.normalized_sql is None:
         history.record_run(
             sql=body.sql,
@@ -93,7 +94,7 @@ def execute(
         )
         raise SqlValidationError("SQL failed validation", {"errors": check.errors})
     try:
-        run_id, result = executor.execute(check.normalized_sql)
+        run_id, result = executor.execute(check.normalized_sql, body.timeout_ms, body.max_rows)
     except AppError as exc:
         history.record_run(
             sql=check.normalized_sql,
@@ -129,7 +130,7 @@ def ask(
     history: HistoryDep,
 ) -> AskResponse:
     generated = _generate(body, settings, schema, make_provider, history)
-    check = validator.validate(generated.sql)
+    check = validator.validate(generated.sql, body.max_rows)
     base = generated.model_dump()
 
     def record(
@@ -162,7 +163,7 @@ def ask(
         error = {"code": SqlValidationError.code, "message": "Generated SQL failed validation"}
         return AskResponse(**base, status="invalid", validation=check, error=error)
     try:
-        run_id, result = executor.execute(check.normalized_sql)
+        run_id, result = executor.execute(check.normalized_sql, body.timeout_ms, body.max_rows)
     except AppError as exc:
         record(
             "timeout" if exc.code == "QUERY_TIMEOUT" else "db_error",

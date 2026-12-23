@@ -82,13 +82,13 @@ class SqlValidator:
         self._schemas = {s.lower() for s in allowed_schemas}
         self._max_rows = max_rows
 
-    def validate(self, sql: str) -> ValidationResult:
-        errors = self._errors(sql)
+    def validate(self, sql: str, max_rows: int | None = None) -> ValidationResult:
+        errors = self._errors(sql, min(max_rows or self._max_rows, self._max_rows))
         if isinstance(errors, list):
             return ValidationResult(valid=False, errors=errors, normalized_sql=None)
         return ValidationResult(valid=True, errors=[], normalized_sql=errors)
 
-    def _errors(self, sql: str) -> list[str] | str:
+    def _errors(self, sql: str, max_rows: int) -> list[str] | str:
         """Return a list of errors, or the normalized SQL when valid."""
         if not sql.strip():
             return ["SQL is empty"]
@@ -121,7 +121,7 @@ class SqlValidator:
         if errors:
             return sorted(set(errors))
 
-        self._clamp_limit(tree)
+        self._clamp_limit(tree, max_rows)
         return tree.sql(dialect="postgres")
 
     def _table_errors(self, table: exp.Table, cte_names: set[str]) -> list[str]:
@@ -139,12 +139,12 @@ class SqlValidator:
             return [f"Unknown table '{name}'"]
         return []
 
-    def _clamp_limit(self, tree: exp.Expression) -> None:
+    def _clamp_limit(self, tree: exp.Expression, max_rows: int) -> None:
         limit = tree.args.get("limit")
         current: int | None = None
         if isinstance(limit, exp.Limit):
             value = limit.expression
             if isinstance(value, exp.Literal) and value.is_int:
                 current = int(value.this)
-        if current is None or current > self._max_rows:
-            tree.set("limit", exp.Limit(expression=exp.Literal.number(self._max_rows)))
+        if current is None or current > max_rows:
+            tree.set("limit", exp.Limit(expression=exp.Literal.number(max_rows)))

@@ -40,7 +40,11 @@ class GenerateRequest(BaseModel):
     question: str = Field(min_length=3, max_length=2000)
     conversation_id: str | None = None
     provider: str | None = None
-    model: str | None = None
+    # The model name ends up in the provider's request URL, so restrict its characters.
+    model: str | None = Field(default=None, max_length=100, pattern=r"^[A-Za-z0-9._:-]+$")
+    # Per-request preferences. They can only lower the server's limits, never raise them.
+    max_rows: int | None = Field(default=None, ge=1)
+    timeout_ms: int | None = Field(default=None, ge=1000)
 
 
 class LlmSqlOutput(BaseModel):
@@ -67,12 +71,15 @@ class ValidationResult(BaseModel):
 
 class ValidateRequest(BaseModel):
     sql: str = Field(min_length=1, max_length=20_000)
+    max_rows: int | None = Field(default=None, ge=1)
 
 
 class ExecuteRequest(BaseModel):
     sql: str = Field(min_length=1, max_length=20_000)
     conversation_id: str | None = None
     message_id: str | None = None
+    max_rows: int | None = Field(default=None, ge=1)
+    timeout_ms: int | None = Field(default=None, ge=1000)
 
 
 class ResultColumn(BaseModel):

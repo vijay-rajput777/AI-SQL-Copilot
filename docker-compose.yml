@@ -29,6 +29,11 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:3000"]}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DEFAULT_AI_PROVIDER: ${DEFAULT_AI_PROVIDER:-openai}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
+      QUERY_TIMEOUT_MS: ${QUERY_TIMEOUT_MS:-10000}
+      MAX_RESULT_ROWS: ${MAX_RESULT_ROWS:-1000}
     ports:
       - "8000:8000"
     depends_on:

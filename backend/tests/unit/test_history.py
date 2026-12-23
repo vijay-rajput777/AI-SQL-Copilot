@@ -29,7 +29,7 @@ class _Schema:
 
 
 class _Executor:
-    def execute(self, sql: str) -> tuple[str, QueryResult]:
+    def execute(self, sql: str, *_: object) -> tuple[str, QueryResult]:
         return "r", QueryResult(
             columns=[ResultColumn(name="n", type="number")],
             rows=[[1]],

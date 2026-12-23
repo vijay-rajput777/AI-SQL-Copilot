@@ -19,6 +19,8 @@ import type {
 // Public, non-secret base URL of the backend. Secrets never go through the frontend.
 const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000") + "/api/v1";
 
+type GenerateOptions = { provider?: string; model?: string; maxRows?: number };
+
 export class ApiError extends Error {
   constructor(
     public code: string,
@@ -75,15 +77,27 @@ export const api = {
   table: (name: string) => request<TableDetail>(`/schema/tables/${encodeURIComponent(name)}`),
   sample: (name: string, limit = 20) =>
     request<SampleResult>(`/schema/tables/${encodeURIComponent(name)}/sample?limit=${limit}`),
-  generate: (question: string, provider?: string, conversationId?: string | null) =>
+  generate: (question: string, conversationId?: string | null, opts: GenerateOptions = {}) =>
     post<GenerateResponse>("/queries/generate", {
       question,
-      provider: provider || null,
+      provider: opts.provider || null,
+      model: opts.model || null,
+      max_rows: opts.maxRows ?? null,
       conversation_id: conversationId ?? null,
     }),
-  validate: (sql: string) => post<Validation>("/queries/validate", { sql }),
-  execute: (sql: string, conversationId?: string | null) =>
-    post<ExecuteResponse>("/queries/execute", { sql, conversation_id: conversationId ?? null }),
+  validate: (sql: string, maxRows?: number) =>
+    post<Validation>("/queries/validate", { sql, max_rows: maxRows ?? null }),
+  execute: (
+    sql: string,
+    conversationId?: string | null,
+    limits: { maxRows?: number; timeoutMs?: number } = {},
+  ) =>
+    post<ExecuteResponse>("/queries/execute", {
+      sql,
+      conversation_id: conversationId ?? null,
+      max_rows: limits.maxRows ?? null,
+      timeout_ms: limits.timeoutMs ?? null,
+    }),
   stats: () => request<Stats>("/stats"),
   conversations: (page = 0) => request<Page<ConversationSummary>>(`/conversations?page=${page}`),
   conversation: (id: string) => request<ConversationDetail>(`/conversations/${id}`),

@@ -21,8 +21,12 @@ class QueryExecutor:
         self._timeout_ms = int(timeout_ms)
         self._max_rows = max_rows
 
-    def execute(self, sql: str) -> tuple[str, QueryResult]:
+    def execute(
+        self, sql: str, timeout_ms: int | None = None, max_rows: int | None = None
+    ) -> tuple[str, QueryResult]:
         """Execute already-validated SQL. Always rolls back; never commits."""
+        timeout = min(int(timeout_ms or self._timeout_ms), self._timeout_ms)
+        row_cap = min(max_rows or self._max_rows, self._max_rows)
         run_id = str(uuid.uuid4())
         started = time.perf_counter()
         try:
@@ -31,18 +35,18 @@ class QueryExecutor:
                 try:
                     conn.execute(text("SET TRANSACTION READ ONLY"))
                     # int() above guarantees the timeout cannot inject SQL.
-                    conn.execute(text(f"SET LOCAL statement_timeout = {self._timeout_ms}"))
+                    conn.execute(text(f"SET LOCAL statement_timeout = {timeout}"))
                     conn.execute(text("SET LOCAL search_path = shop"))
                     result = conn.execute(text(sql))
                     names = list(result.keys())
-                    raw = [tuple(r) for r in result.fetchmany(self._max_rows + 1)]
+                    raw = [tuple(r) for r in result.fetchmany(row_cap + 1)]
                 finally:
                     trans.rollback()
         except DBAPIError as exc:
-            raise self._translate(exc) from exc
+            raise self._translate(exc, timeout) from exc
 
-        truncated = len(raw) > self._max_rows
-        raw = raw[: self._max_rows]
+        truncated = len(raw) > row_cap
+        raw = raw[:row_cap]
         columns, rows = process_rows(names, raw)
         return run_id, QueryResult(
             columns=columns,
@@ -52,12 +56,12 @@ class QueryExecutor:
             duration_ms=int((time.perf_counter() - started) * 1000),
         )
 
-    def _translate(self, exc: DBAPIError) -> Exception:
+    def _translate(self, exc: DBAPIError, timeout_ms: int) -> Exception:
         orig = exc.orig
         if isinstance(orig, pg_errors.QueryCanceled):
             return QueryTimeoutError(
-                f"Query exceeded the {self._timeout_ms} ms time limit",
-                {"timeout_ms": self._timeout_ms},
+                f"Query exceeded the {timeout_ms} ms time limit",
+                {"timeout_ms": timeout_ms},
             )
         sqlstate = getattr(orig, "sqlstate", None)
         if sqlstate is None or sqlstate.startswith(("08", "57P", "53")):

@@ -15,7 +15,7 @@ export default function ExplorerPage() {
   return (
     <div>
       <PageHeader title="Schema explorer" subtitle="Browse tables, columns, relationships and sample rows." />
-      <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <Card>
           {tables.isLoading && <Spinner />}
           <ErrorBox error={tables.error} />
@@ -35,7 +35,7 @@ export default function ExplorerPage() {
             ))}
           </ul>
         </Card>
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {!selected && <p className="text-sm text-muted-foreground">Select a table.</p>}
           {detail.isLoading && <Spinner />}
           <ErrorBox error={detail.error} />
